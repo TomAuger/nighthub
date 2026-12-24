@@ -1,0 +1,10 @@
+menu "NightHub"
+
+    config NIGHTHUB_TEST_FAIL_HEALTH_CHECK
+        bool "TEST ONLY: never confirm new firmware"
+        default n
+        help
+            Builds firmware that always fails its health check after a wireless
+            update. Used to prove that rollback works.
+
+endmenu

@@ -77,11 +77,17 @@ The strips are a night-light first. They show status only while someone is setti
 
 | Status | Onboard LED | Strips |
 |---|---|---|
-| Setup / pairing | Flashes blue | Flash blue |
-| Connecting / connected, during setup | Blue, then brief green | Same |
-| Wi-Fi changes at any other time | Shows it briefly, dimmed | **No change** |
-| OTA update | Pulses purple, then green (success) or red (failure) | **Off** |
-| Critical error | Flashes red | No change |
+| Waiting for a phone | Slow blue flash | Same |
+| Phone joined the setup network | Quick blue flash | Same |
+| Setup page open, waiting for the user | Smooth blue pulse | Same |
+| Trying the chosen Wi-Fi network | Fast blue and white | Same |
+| Paired | Three green flashes | Same |
+| Could not join | Three red flashes, then back to the blue pulse | Same |
+| Wrong password for the setup network | Two orange flashes | No change |
+| On Wi-Fi | Steady green, very dim | **No change** |
+| Wi-Fi lost | Dim, slow blue pulse | **No change** |
+| OTA update | Purple pulse, then green or red flashes | **Off** |
+| Critical error | Red flash | No change |
 
 During an OTA update the strips fade to off and ignore motion until the restart.
 
@@ -106,11 +112,11 @@ Flash (16 MB): two 4 MB app slots for OTA, plus settings, OTA data and crash-dum
 
 ## 6. Security choices
 
-- **Setup network:** protected by a random password for each device, made on first boot and printed over USB so it can go on a label. It survives a factory reset.
+- **Setup network:** the password is `nighthub` on every device, so it is easy to remember. The network only exists while the device is unpaired. Phones that use WPA3 are protected from others who know the password; a nearby attacker could read what a WPA2-only phone sends, including the home Wi-Fi password. Stage 5 may allow changing it.
 - **Web app:** an admin password is chosen during setup. Viewing status is open to the home network; changing anything needs a login.
 - **Local traffic is HTTP, not HTTPS**, because browsers show warnings for self-made certificates. Someone already on the home Wi-Fi could intercept it. This will be documented.
 - **Secure Boot and flash encryption:** documented only. They permanently change the chip.
-- **Factory reset:** in the web app, or hold BOOT for 10 s while running.
+- **Factory reset:** in the web app, or hold BOOT for 10 s while running (for now, this only forgets the Wi-Fi network).
 
 ## 7. Build stages
 
@@ -126,7 +132,7 @@ Each stage ends with something that runs on the board, and a commit.
 | 6 | **Programs.** The pattern suite | Agreed programs work, linked and unlinked |
 | 7 | **Finish.** Diagnostics, reliability, documentation | The spec's "definition of done" is checked item by item; hold time is back to 30 s |
 
-**Stage 1 needs Wi-Fi before pairing exists.** It uses a network name and password from a local file that git ignores. Stage 2 removes this.
+**Progress:** stages 1 and 2 were built together, so that OTA could be tested over a paired connection. OTA is tested (see the README). Pairing works from an iPhone; the revised LED feedback and page still need a check.
 
 **How updates are sent.** A command on the Mac sends the new firmware to the device over the local network, with an access token. There is no upload page in the web app. The spec's download from an HTTPS server uses the same install code, and its address becomes a setting in stage 5.
 
@@ -153,6 +159,8 @@ Agreed 2026-12-24:
 - Strips are linked by default; programs can treat them as joined or paired.
 - Outside setup, status never appears on the strips. They are off during an OTA update.
 - No firmware upload page in the web app.
+- The device is `nighthub.local`. If the name is taken, a number is added.
+- The setup network password is simple and shared.
 - Build order: OTA, pairing, strips, PIR, config server, programs.
 
 Open: **licence.** The repo is GPL-3.0. If NightHub may be sold, its terms on sharing source and letting owners install modified firmware affect Secure Boot.

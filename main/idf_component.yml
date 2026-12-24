@@ -1,0 +1,6 @@
+dependencies:
+  fastled:
+    git: https://github.com/FastLED/FastLED.git
+    version: "3.10.10"
+  espressif/cjson: "^1.7.19"
+  espressif/mdns: "^1.8.0"

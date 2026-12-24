@@ -1,0 +1,49 @@
+dependencies:
+  espressif/cjson:
+    component_hash: e788323270d90738662d66fffa910bfe1fba019bba087f01557e70c40485b469
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.7.19~2
+  espressif/mdns:
+    component_hash: 29c9a54a0ac5bc47ef6bc6fad0e25562e93e4daba858a9742b7a8e3c3077503f
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.16.1
+  fastled:
+    component_hash: 89314bbe64478d3fe5bed7a81e4efc7a46471e0e92ea2b7caa1bc35a30e46d4d
+    dependencies:
+    - name: espressif/esp_h264
+      rules:
+      - if: target == esp32p4
+      version: ^1.2.0
+    - name: espressif/mdns
+      rules:
+      - if: idf_version >=5.0,<6.0
+      - if: target not in [esp32h2, esp32p4]
+      version: ^1.2.0
+    source:
+      git: https://github.com/FastLED/FastLED.git
+      path: .
+      type: git
+    version: 5e831b8203bc9237394f7f5b01b1a2ca40740e81
+  idf:
+    source:
+      type: idf
+    version: 6.0.3
+direct_dependencies:
+- espressif/cjson
+- espressif/mdns
+- fastled
+manifest_hash: 6b59f4d3d3a878e58f91714e33054383059a57bcd1d4f0def450e9b32fb8104c
+target: esp32s3
+version: 3.0.0

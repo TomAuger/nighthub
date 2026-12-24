@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NightHub setup</title>
+<style>
+  :root { color-scheme: light dark; --line: #8886; --accent: #2f6fed; }
+  * { box-sizing: border-box; }
+  body { font: 17px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 30rem; padding: 1.5rem 1rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  ul { list-style: none; margin: 1rem 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  li + li { border-top: 1px solid var(--line); }
+  li button { all: unset; box-sizing: border-box; display: flex; gap: .75rem; width: 100%; padding: .85rem 1rem; cursor: pointer; }
+  li button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  li .name { flex: 1; overflow-wrap: anywhere; }
+  li .info { opacity: .7; white-space: nowrap; }
+  label { display: block; margin: 1rem 0 .3rem; }
+  input[type=text], input[type=password] { width: 100%; font: inherit; padding: .7rem; border: 1px solid var(--line); border-radius: 8px; }
+  .show { display: flex; gap: .5rem; align-items: center; }
+  .actions { display: flex; gap: .75rem; margin-top: 1.25rem; }
+  .actions button { flex: 1; font: inherit; padding: .75rem; border-radius: 8px; border: 1px solid var(--line); background: none; color: inherit; }
+  .actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .error { color: #d33; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>NightHub setup</h1>
+
+<section id="choose">
+  <p>Choose your Wi-Fi network.</p>
+  <p id="message" role="status">Looking for networks…</p>
+  <ul id="networks" hidden></ul>
+  <div class="actions">
+    <button id="rescan">Search again</button>
+    <button id="other">Other network</button>
+  </div>
+</section>
+
+<form id="join" hidden>
+  <p class="error" id="error" role="alert" hidden></p>
+  <label for="ssid">Network name</label>
+  <input type="text" id="ssid" name="ssid" maxlength="32" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+  <div id="password-row">
+    <label for="password">Wi-Fi password</label>
+    <!-- current-password: stops phones offering to create a new password -->
+    <input type="password" id="password" name="password" maxlength="63" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="show"><input type="checkbox" id="show"> Show password</label>
+  </div>
+  <div class="actions">
+    <button type="button" id="back">Back</button>
+    <button class="primary">Connect</button>
+  </div>
+</form>
+
+<section id="progress" hidden>
+  <p role="status">Connecting to <strong id="target"></strong>…</p>
+  <p>This can take up to 30 seconds. Your phone may briefly leave the NightHub network. If this page stops
+     updating, look at the light on the device: green means it worked.</p>
+</section>
+
+<section id="done" hidden>
+  <p><strong>NightHub is connected.</strong></p>
+  <p>Reconnect your phone to your usual Wi-Fi. NightHub's address there is:</p>
+  <p><strong id="address"></strong><br>or <strong id="hostname"></strong></p>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const sections = ['choose', 'join', 'progress', 'done'];
+const show = name => sections.forEach(s => $(s).hidden = s !== name);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const errors = {
+  wrong_password: 'That password was not accepted. Check it and try again.',
+  not_found: 'That network was not found. NightHub needs a 2.4 GHz network.',
+  no_address: 'The network accepted NightHub but did not give it an address. Try again or restart your router.',
+  other: 'Could not connect to that network. Please try again.',
+};
+
+async function request(path, options = {}) {
+  const response = await fetch(path, { ...options, signal: AbortSignal.timeout(15000) });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error?.message || 'Request failed');
+  return body;
+}
+
+function strength(rssi) { return rssi > -60 ? 'Strong' : rssi > -75 ? 'Good' : 'Weak'; }
+
+function openForm(ssid, secured) {
+  $('ssid').value = ssid;
+  $('ssid').readOnly = ssid !== '';
+  $('password').value = '';
+  $('password-row').hidden = !secured;
+  $('error').hidden = true;
+  show('join');
+  (ssid === '' ? $('ssid') : $('password')).focus();
+}
+
+async function scan() {
+  $('rescan').disabled = true;
+  $('networks').hidden = true;
+  $('message').textContent = 'Looking for networks…';
+  try {
+    const { networks } = await request('/api/v1/setup/networks');
+    $('networks').replaceChildren(...networks.map(network => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      const name = Object.assign(document.createElement('span'), { className: 'name', textContent: network.ssid });
+      const info = Object.assign(document.createElement('span'), {
+        className: 'info', textContent: `${network.secured ? '' : 'Open · '}${strength(network.rssi)}` });
+      button.append(name, info);
+      button.onclick = () => openForm(network.ssid, network.secured);
+      item.append(button);
+      return item;
+    }));
+    $('networks').hidden = networks.length === 0;
+    $('message').textContent = networks.length ? '' : 'No networks found.';
+  } catch {
+    $('message').textContent = 'Could not search. Please try again.';
+  }
+  $('rescan').disabled = false;
+}
+
+async function follow() {
+  show('progress');
+  while (true) {
+    try {
+      const status = await request('/api/v1/setup/status');
+      if (status.state === 'connected') {
+        $('address').textContent = `http://${status.ip}`;
+        $('hostname').textContent = `http://${status.hostname}.local`;
+        return show('done');
+      }
+      if (status.state === 'join_failed') {
+        $('error').textContent = errors[status.error] || errors.other;
+        $('error').hidden = false;
+        return show('join');
+      }
+    } catch { /* the phone may be reconnecting */ }
+    await sleep(1000);
+  }
+}
+
+$('rescan').onclick = scan;
+$('other').onclick = () => openForm('', true);
+$('back').onclick = () => show('choose');
+$('show').onchange = event => $('password').type = event.target.checked ? 'text' : 'password';
+$('join').onsubmit = async event => {
+  event.preventDefault();
+  $('target').textContent = $('ssid').value;
+  $('error').hidden = true;
+  try {
+    await request('/api/v1/setup/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ssid: $('ssid').value, password: $('password').value }),
+    });
+    follow();
+  } catch (error) {
+    $('error').textContent = error.message;
+    $('error').hidden = false;
+  }
+};
+scan();
+</script>
+</body>
+</html>
